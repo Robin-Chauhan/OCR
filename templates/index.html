@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SmartBot - Chat Assistant</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+
+  <style>
+    :root {
+      --primary: #7c3aed;
+      --primary-light: #c4b5fd;
+    }
+
+    .chat-scroll {
+      scrollbar-width: thin;
+      scrollbar-color: var(--primary-light) transparent;
+    }
+
+    .chat-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .chat-scroll::-webkit-scrollbar-thumb {
+      background-color: var(--primary-light);
+      border-radius: 4px;
+    }
+
+    .typing-indicator span {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--primary);
+      margin: 0 2px;
+      animation: bounce 1.5s infinite ease-in-out;
+    }
+
+    .typing-indicator span:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+
+    .typing-indicator span:nth-child(3) {
+      animation-delay: 0.4s;
+    }
+
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+  </style>
+</head>
+
+<body class="bg-gray-100 flex items-center justify-center min-h-screen">
+  <div class="bg-white shadow-2xl rounded-xl flex flex-col w-full max-w-md h-[90vh] overflow-hidden">
+
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-purple-600 to-pink-500 text-white p-4 flex items-center space-x-3">
+      <div class="w-10 h-10 rounded-full bg-white text-purple-700 flex items-center justify-center text-xl">
+        <i class="fas fa-robot"></i>
+      </div>
+      <h1 class="text-xl font-bold">SmartBot</h1>
+    </header>
+
+    <!-- Chat Container -->
+    <main id="chat-container" class="flex-1 overflow-y-auto p-4 space-y-4 chat-scroll bg-gray-50">
+      <div class="flex items-start space-x-2">
+        <div class="w-8 h-8 bg-purple-600 text-white rounded-full flex items-center justify-center text-xs font-bold">B</div>
+        <div class="bg-white p-3 rounded-xl shadow max-w-xs">
+          <p>Hello! I'm SmartBot. You can type a message or upload an image for analysis.</p>
+          <div class="text-xs text-gray-400 mt-1">Bot · now</div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Input Section -->
+    <div class="border-t bg-white p-3">
+      <div id="image-preview-container" class="mb-2 hidden">
+        <div class="flex items-center bg-purple-50 p-2 rounded-md space-x-2">
+          <img id="image-preview" src="#" class="w-16 h-16 object-cover rounded border border-purple-300"/>
+          <div class="flex-1 text-sm">
+            <div id="file-name" class="font-medium text-purple-800"></div>
+            <div id="file-size" class="text-xs text-gray-500"></div>
+          </div>
+          <button id="remove-image" class="text-red-600 hover:text-red-800">
+            <i class="fas fa-times-circle"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-end space-x-2">
+        <label for="file-input" class="cursor-pointer bg-purple-600 hover:bg-purple-700 text-white px-3 py-2 rounded-lg">
+          <i class="fas fa-image"></i>
+          <input type="file" id="file-input" accept="image/*" class="hidden"/>
+        </label>
+
+        <textarea id="message-input" rows="1" placeholder="Type a message..." class="flex-1 bg-gray-100 rounded-lg p-2 resize-none focus:outline-none max-h-28"></textarea>
+
+        <button id="send-button" class="bg-gradient-to-r from-purple-600 to-pink-500 hover:from-purple-700 hover:to-pink-600 text-white px-4 py-2 rounded-lg">
+          <i class="fas fa-paper-plane"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- JS -->
+  <script>
+    const chatContainer = document.getElementById("chat-container");
+    const messageInput = document.getElementById("message-input");
+    const sendButton = document.getElementById("send-button");
+    const fileInput = document.getElementById("file-input");
+    const imagePreviewContainer = document.getElementById("image-preview-container");
+    const imagePreview = document.getElementById("image-preview");
+    const fileName = document.getElementById("file-name");
+    const fileSize = document.getElementById("file-size");
+    const removeImage = document.getElementById("remove-image");
+
+    let selectedFile = null;
+
+    messageInput.addEventListener("input", () => {
+      messageInput.style.height = "auto";
+      messageInput.style.height = messageInput.scrollHeight + "px";
+    });
+
+    messageInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    sendButton.addEventListener("click", sendMessage);
+
+    fileInput.addEventListener("change", function (e) {
+      if (e.target.files && e.target.files[0]) {
+        selectedFile = e.target.files[0];
+        fileName.textContent = selectedFile.name;
+        fileSize.textContent = formatFileSize(selectedFile.size);
+        const reader = new FileReader();
+        reader.onload = function (event) {
+          imagePreview.src = event.target.result;
+          imagePreviewContainer.classList.remove("hidden");
+        };
+        reader.readAsDataURL(selectedFile);
+      }
+    });
+
+    removeImage.addEventListener("click", () => {
+      selectedFile = null;
+      fileInput.value = "";
+      imagePreviewContainer.classList.add("hidden");
+    });
+
+    function sendMessage() {
+      const text = messageInput.value.trim();
+      if (text === '' && !selectedFile) return;
+
+      if (text) {
+        addMessageToChat(text, "user");
+        messageInput.value = "";
+        messageInput.style.height = "auto";
+      }
+
+      if (selectedFile) {
+        addMessageToChat(`Uploaded: ${selectedFile.name}`, "user");
+        addImageToChat(imagePreview.src);
+
+        const formData = new FormData();
+        formData.append('file', selectedFile);
+
+        const typingId = addTypingIndicator();
+
+        fetch('/submit', {
+          method: 'POST',
+          body: formData,
+        })
+        .then((res) => {
+          if (!res.ok) throw new Error('Upload failed');
+          return res.json();
+        })
+        .then((data) => {
+          removeTypingIndicator(typingId);
+          addMessageToChat(data.message, 'bot');
+          if (data.caption) {
+            addMessageToChat(`AI Caption: ${data.caption}`, 'bot');
+          }
+        })
+        .catch((error) => {
+          removeTypingIndicator(typingId);
+          console.error("Upload error:", error);
+          addMessageToChat("Upload failed. Please try again.", "bot");
+        });
+
+        selectedFile = null;
+        fileInput.value = '';
+        imagePreviewContainer.classList.add("hidden");
+      }
+    }
+
+    function addMessageToChat(text, sender) {
+      const msgDiv = document.createElement("div");
+      msgDiv.className = `flex mb-4 items-start space-x-2 ${sender === "user" ? "justify-end" : ""}`;
+
+      const avatar = sender === "bot"
+        ? `<div class="w-8 h-8 bg-purple-600 text-white rounded-full flex items-center justify-center text-xs font-bold">B</div>`
+        : `<div class="w-8 h-8 bg-pink-500 text-white rounded-full flex items-center justify-center text-xs font-bold">U</div>`;
+
+      const bubble = `
+        <div class="${sender === "user" ? "bg-purple-600 text-white ml-2" : "bg-white text-gray-900"} p-3 rounded-xl shadow max-w-xs">
+          <p>${text}</p>
+          <div class="text-xs text-gray-400 mt-1">${sender === "user" ? "You" : "Bot"} · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+        </div>`;
+
+      msgDiv.innerHTML = sender === "user" ? `${bubble}${avatar}` : `${avatar}${bubble}`;
+      chatContainer.appendChild(msgDiv);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
+
+    function addImageToChat(src) {
+      const imgDiv = document.createElement("div");
+      imgDiv.className = "flex justify-end mb-4";
+      imgDiv.innerHTML = `<img src="${src}" class="w-32 h-32 object-cover rounded-lg border-2 border-purple-300" />`;
+      chatContainer.appendChild(imgDiv);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
+
+    function addTypingIndicator() {
+      const typingDiv = document.createElement("div");
+      typingDiv.className = "flex mb-4 items-start space-x-2";
+      typingDiv.id = "typing-indicator-" + Date.now();
+
+      typingDiv.innerHTML = `
+        <div class="w-8 h-8 bg-purple-600 text-white rounded-full flex items-center justify-center text-xs font-bold">B</div>
+        <div class="bg-white p-3 rounded-xl shadow max-w-xs typing-indicator">
+          <div class="flex space-x-1">
+            <span></span><span></span><span></span>
+          </div>
+          <div class="text-xs text-gray-400 mt-1">Bot · typing...</div>
+        </div>
+      `;
+      chatContainer.appendChild(typingDiv);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+      return typingDiv.id;
+    }
+
+    function removeTypingIndicator(id) {
+      const typingDiv = document.getElementById(id);
+      if (typingDiv) typingDiv.remove();
+    }
+
+    function formatFileSize(bytes) {
+      if (bytes === 0) return "0 Bytes";
+      const k = 1024;
+      const sizes = ["Bytes", "KB", "MB", "GB"];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+    }
+  </script>
+</body>
+</html>
